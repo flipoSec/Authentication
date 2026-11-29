@@ -8,6 +8,7 @@ import com.auth.authapi.service.RefreshTokenService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -98,11 +99,49 @@ public class AuthController {
     }
 
     @GetMapping("/verify")
+    public ResponseEntity<String> showVerificationPage(@RequestParam String token) {
+
+        String html = """
+            <!DOCTYPE html>
+            <html>
+            <head>
+                <title>Email Verification</title>
+            </head>
+            <body>
+                <h2>Verify your email</h2>
+                <p>Click the button below to activate your account.</p>
+
+                <form method="POST" action="/api/auth/verify">
+                    <input type="hidden" name="token" value="%s">
+                    <button type="submit">Confirm Email</button>
+                </form>
+            </body>
+            </html>
+            """.formatted(token);
+
+        return ResponseEntity.ok()
+                .contentType(MediaType.TEXT_HTML)
+                .body(html);
+    }
+
+    @PostMapping("/verify")
     public ResponseEntity<String> verifyEmail(@RequestParam String token) {
 
         authSrvc.verifyEmail(token);
+        return ResponseEntity.ok(
+                "Email verified successfully. You can now login."
+        );
+    }
 
-        return ResponseEntity.ok("Email verified successfully. You can now login.");
+    @PostMapping("/resend-verification")
+    public ResponseEntity<String> resendVerificationEmail(
+            @Valid @RequestBody ResendVerificationRequest request) {
+
+        authSrvc.resendVerificationEmail(request.getEmail());
+
+        return ResponseEntity.ok(
+                "If the account requires verification, a new email will be sent."
+        );
     }
 
 }

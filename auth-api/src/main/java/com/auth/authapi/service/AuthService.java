@@ -76,7 +76,7 @@ public class AuthService {
                     savedUser.getEmail(),
                     verificationUrl
             );
-        } catch (MessagingException | UnsupportedEncodingException | jakarta.mail.MessagingException e) {
+        } catch (jakarta.mail.MessagingException | UnsupportedEncodingException e) {
             throw new IllegalStateException("Failed to send verification email", e);
         }
 
@@ -194,4 +194,34 @@ public class AuthService {
         verificationTokenService.markTokenAsUsed(verificationToken);
     }
 
+    @Transactional(rollbackFor = Exception.class)
+    public void resendVerificationEmail(String email) {
+
+        // Find user by email & quit if its not exist
+        Optional<User> optionalUser = userRepo.findByEmail(email);
+        if (optionalUser.isEmpty()) {
+            return;
+        }
+
+        // Get the user & quit if account is verified
+        User user = optionalUser.get();
+        if (user.isEnabled()) {
+            return;
+        }
+
+        // Invalidate previous verifTokens & Generate a new one with verification URL
+        verificationTokenService.invalidatePreviousTokens(user);
+        String rawToken = verificationTokenService.createVerificationToken(user);
+        String verificationUrl = appBaseUrl + "/api/auth/verify?token=" + rawToken;
+
+        // Send new verification email
+        try {
+            emailService.sendVerificationEmail(
+                    user.getEmail(),
+                    verificationUrl
+            );
+        } catch (jakarta.mail.MessagingException | UnsupportedEncodingException e) {
+            throw new IllegalStateException("Failed to resend verification email", e);
+        }
+    }
 }

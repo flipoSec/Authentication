@@ -14,6 +14,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Base64;
 import java.util.Date;
+import java.util.List;
 
 @Service
 public class VerificationTokenService {
@@ -106,5 +107,15 @@ public class VerificationTokenService {
         } catch (Exception e) {
             throw new IllegalStateException("Could not hash verification token", e);
         }
+    }
+
+    public void invalidatePreviousTokens(User user) {
+
+        // Get all tokens of user & change them to ussed
+        List<VerificationToken> tokens = tokenRepo.findByUser(user);
+        for (VerificationToken token : tokens) {
+            token.setUsed(true);
+        }
+        tokenRepo.saveAll(tokens);
     }
 }
