@@ -50,6 +50,8 @@ public class AuthService {
     @Value("${app.base-url}")
     private String appBaseUrl;
 
+    @Autowired
+    private RateLimitService rateLimitService;
 
     @Transactional(rollbackFor = Exception.class)
     public User registerUser(User user){
@@ -196,6 +198,14 @@ public class AuthService {
 
     @Transactional(rollbackFor = Exception.class)
     public void resendVerificationEmail(String email) {
+
+        boolean emailAllowed = rateLimitService.isEmailAllowed(email);
+        if (emailAllowed == false) {
+            throw new ResponseStatusException(
+                    HttpStatus.TOO_MANY_REQUESTS,
+                    "Too many verification requests. Try again later."
+            );
+        }
 
         // Find user by email & quit if its not exist
         Optional<User> optionalUser = userRepo.findByEmail(email);
