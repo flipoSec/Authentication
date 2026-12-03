@@ -31,8 +31,14 @@ public class RateLimitFilter extends OncePerRequestFilter {
         String ipAddress = request.getRemoteAddr();
         boolean allowed = rateLimitService.isAllowed(ipAddress);
         if (allowed == false) {
-            response.setStatus(429);;
+
+            Long retryAfter = rateLimitService.getIpRetryAfterSeconds(ipAddress);
+            response.setStatus(429);
             response.setContentType("application/json");
+
+            if (retryAfter != null) {
+                response.setHeader("Retry-After", String.valueOf(retryAfter));
+            }
             response.getWriter().write(
                     "{\"message\":\"Too many requests. Try again later.\"}"
             );

@@ -199,14 +199,6 @@ public class AuthService {
     @Transactional(rollbackFor = Exception.class)
     public void resendVerificationEmail(String email) {
 
-        boolean emailAllowed = rateLimitService.isEmailAllowed(email);
-        if (emailAllowed == false) {
-            throw new ResponseStatusException(
-                    HttpStatus.TOO_MANY_REQUESTS,
-                    "Too many verification requests. Try again later."
-            );
-        }
-
         // Find user by email & quit if its not exist
         Optional<User> optionalUser = userRepo.findByEmail(email);
         if (optionalUser.isEmpty()) {
@@ -216,6 +208,12 @@ public class AuthService {
         // Get the user & quit if account is verified
         User user = optionalUser.get();
         if (user.isEnabled()) {
+            return;
+        }
+
+        // Enforce email rate limit only for accounts requiring verification
+        boolean emailAllowed = rateLimitService.isEmailAllowed(email);
+        if (emailAllowed == false) {
             return;
         }
 

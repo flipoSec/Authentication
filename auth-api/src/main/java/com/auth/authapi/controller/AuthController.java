@@ -99,25 +99,29 @@ public class AuthController {
     }
 
     @GetMapping("/verify")
-    public ResponseEntity<String> showVerificationPage(@RequestParam String token) {
+    public ResponseEntity<String> showVerificationPage(){
 
         String html = """
-            <!DOCTYPE html>
-            <html>
-            <head>
-                <title>Email Verification</title>
-            </head>
-            <body>
-                <h2>Verify your email</h2>
-                <p>Click the button below to activate your account.</p>
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <title>Email Verification</title>
+        </head>
+        <body>
+            <h2>Verify your email</h2>
+            <p>Click the button below to activate your account.</p>
 
-                <form method="POST" action="/api/auth/verify">
-                    <input type="hidden" name="token" value="%s">
-                    <button type="submit">Confirm Email</button>
-                </form>
-            </body>
-            </html>
-            """.formatted(token);
+            <form method="POST" action="/api/auth/verify">
+                <input type="hidden" id="token" name="token" value="">
+                <button type="submit">Confirm Email</button>
+            </form>
+            <script>
+                const token = new URLSearchParams(window.location.search).get("token");
+                document.getElementById("token").value = token || "";
+            </script>
+        </body>
+        </html>
+        """;
 
         return ResponseEntity.ok()
                 .contentType(MediaType.TEXT_HTML)
