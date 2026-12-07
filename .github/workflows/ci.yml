@@ -1,0 +1,35 @@
+name: Authentication CI
+
+on:
+  push:
+    branches:
+      - main
+      - test/automated-service-tests
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: auth-api
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: auth-api/pom.xml
+
+      - name: Run isolated service tests
+        run: |
+          chmod +x mvnw
+          ./mvnw -Dtest=AuthServiceTest,UserServiceTest,CustomUserDetailsServiceTest,JWTServiceTest,RedisServiceTest,RateLimitServiceTest,EmailServiceTest,VerificationTokenServiceTest,RefreshTokenServiceTest test
