@@ -65,11 +65,15 @@ public class JWTService {
     public Boolean validateToken(String token, UserDetails userDetails){
         try {
             final String email = extractEmail(token);
+            final Integer tokenVersion = extractTokenVersion(token);
             return email.equals(userDetails.getUsername())
                     && userDetails.isEnabled()
                     && userDetails.isAccountNonExpired()
                     && userDetails.isAccountNonLocked()
-                    && userDetails.isCredentialsNonExpired();
+                    && userDetails.isCredentialsNonExpired()
+                    && userDetails instanceof CustomUserDetails customUserDetails
+                    && tokenVersion != null
+                    && tokenVersion.equals(customUserDetails.getTokenVersion());
         } catch (JwtException | IllegalArgumentException e) {
             return false;
         }

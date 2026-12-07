@@ -52,6 +52,7 @@ class JWTServiceTest {
         user.setEmail(EMAIL);
         user.setPassword("password-hash");
         user.setRole(Role.USER);
+        user.setTokenVersion(1);
         user.setEnabled(true);
         CustomUserDetails matchingUser = new CustomUserDetails(user);
 
@@ -62,6 +63,19 @@ class JWTServiceTest {
 
         user.setEmail(EMAIL);
         user.setEnabled(false);
+        assertFalse(jwtService.validateToken(token, new CustomUserDetails(user)));
+    }
+
+    @Test
+    void validateTokenRejectsOutdatedTokenVersion() {
+        String token = jwtService.generateToken(EMAIL, 1);
+        User user = new User();
+        user.setEmail(EMAIL);
+        user.setPassword("password-hash");
+        user.setRole(Role.USER);
+        user.setTokenVersion(2);
+        user.setEnabled(true);
+
         assertFalse(jwtService.validateToken(token, new CustomUserDetails(user)));
     }
 
