@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - test/automated-service-tests
+      - test/jwt-authentication-filter
   pull_request:
     branches:
       - main
@@ -32,4 +33,4 @@ jobs:
       - name: Run isolated service tests
         run: |
           chmod +x mvnw
-          ./mvnw -Dtest=AuthServiceTest,UserServiceTest,CustomUserDetailsServiceTest,JWTServiceTest,RedisServiceTest,RateLimitServiceTest,EmailServiceTest,VerificationTokenServiceTest,RefreshTokenServiceTest test
+          ./mvnw -Dtest=AuthServiceTest,UserServiceTest,CustomUserDetailsServiceTest,JWTServiceTest,RedisServiceTest,RateLimitServiceTest,EmailServiceTest,VerificationTokenServiceTest,RefreshTokenServiceTest,JwtAuthenticationFilterTest test
