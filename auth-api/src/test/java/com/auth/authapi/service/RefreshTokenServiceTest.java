@@ -124,6 +124,34 @@ class RefreshTokenServiceTest {
     }
 
     @Test
+    void validateRefreshTokenWithLockRejectsExpiredAndRevokedTokens() throws Exception {
+        String expiredRawToken = "expired-locked-token";
+        String revokedRawToken = "revoked-locked-token";
+        when(refreshTokenRepo.findByTokenHashWithLock(hash(expiredRawToken)))
+                .thenReturn(Optional.of(refreshToken(
+                        new Date(System.currentTimeMillis() - 1),
+                        null
+                )));
+        when(refreshTokenRepo.findByTokenHashWithLock(hash(revokedRawToken)))
+                .thenReturn(Optional.of(refreshToken(
+                        new Date(System.currentTimeMillis() + 60_000),
+                        new Date()
+                )));
+
+        InvalidRefreshTokenException expired = assertThrows(
+                InvalidRefreshTokenException.class,
+                () -> refreshTokenService.validateRefreshTokenWithLock(expiredRawToken)
+        );
+        InvalidRefreshTokenException revoked = assertThrows(
+                InvalidRefreshTokenException.class,
+                () -> refreshTokenService.validateRefreshTokenWithLock(revokedRawToken)
+        );
+
+        assertEquals("Refresh token has expired", expired.getMessage());
+        assertEquals("Refresh token has been revoked", revoked.getMessage());
+    }
+
+    @Test
     void revokeAllUserTokensPassesUserIdAndTimestampToRepository() {
         User user = new User();
         user.setId(42L);

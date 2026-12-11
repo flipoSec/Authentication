@@ -2,6 +2,7 @@ package com.auth.authapi.service;
 
 import com.auth.authapi.entity.User;
 import com.auth.authapi.enums.Role;
+import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -86,5 +87,57 @@ class JWTServiceTest {
         user.setRole(Role.USER);
 
         assertFalse(jwtService.validateToken("not-a-jwt", new CustomUserDetails(user)));
+    }
+
+    @Test
+    void validateTokenRejectsExpiredToken() {
+        User user = userWithVersion(1);
+        Date now = new Date();
+        String expiredToken = Jwts.builder()
+                .subject(EMAIL)
+                .id("expired-jti")
+                .claim("tokenVersion", 1)
+                .issuedAt(new Date(now.getTime() - 120_000))
+                .expiration(new Date(now.getTime() - 60_000))
+                .signWith(jwtService.getSigningKey())
+                .compact();
+
+        assertFalse(jwtService.validateToken(expiredToken, new CustomUserDetails(user)));
+    }
+
+    @Test
+    void validateTokenRejectsWrongSignatureAndMissingVersionClaim() {
+        User user = userWithVersion(1);
+        byte[] wrongSecret = new byte[64];
+        wrongSecret[0] = 1;
+        String wrongSignatureToken = Jwts.builder()
+                .subject(EMAIL)
+                .id("wrong-signature")
+                .claim("tokenVersion", 1)
+                .issuedAt(new Date())
+                .expiration(new Date(System.currentTimeMillis() + 60_000))
+                .signWith(Keys.hmacShaKeyFor(wrongSecret))
+                .compact();
+        String missingVersionToken = Jwts.builder()
+                .subject(EMAIL)
+                .id("missing-version")
+                .issuedAt(new Date())
+                .expiration(new Date(System.currentTimeMillis() + 60_000))
+                .signWith(jwtService.getSigningKey())
+                .compact();
+        CustomUserDetails details = new CustomUserDetails(user);
+
+        assertFalse(jwtService.validateToken(wrongSignatureToken, details));
+        assertFalse(jwtService.validateToken(missingVersionToken, details));
+    }
+
+    private User userWithVersion(int version) {
+        User user = new User();
+        user.setEmail(EMAIL);
+        user.setPassword("password-hash");
+        user.setRole(Role.USER);
+        user.setTokenVersion(version);
+        user.setEnabled(true);
+        return user;
     }
 }
