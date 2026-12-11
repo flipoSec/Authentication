@@ -6,6 +6,7 @@ import com.auth.authapi.service.CustomUserDetails;
 import com.auth.authapi.service.CustomUserDetailsService;
 import com.auth.authapi.service.JWTService;
 import com.auth.authapi.service.RedisService;
+import io.jsonwebtoken.ExpiredJwtException;
 import io.jsonwebtoken.MalformedJwtException;
 import jakarta.servlet.FilterChain;
 import org.junit.jupiter.api.AfterEach;
@@ -20,11 +21,9 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
-
-import java.io.IOException;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -99,6 +98,17 @@ class JwtAuthenticationFilterTest {
     }
 
     @Test
+    void continuesWithoutAuthenticationWhenAuthorizationHeaderIsMissing() throws Exception {
+        request = new MockHttpServletRequest();
+
+        filter.doFilter(request, response, filterChain);
+
+        assertNull(SecurityContextHolder.getContext().getAuthentication());
+        verifyNoInteractions(jwtService, userDetailsService, redisService);
+        verify(filterChain).doFilter(request, response);
+    }
+
+    @Test
     void doesNotAuthenticateWhenJwtValidationRejectsToken() throws Exception {
         when(jwtService.extractEmail(TOKEN)).thenReturn(EMAIL);
         when(userDetailsService.loadUserByUsername(EMAIL)).thenReturn(userDetails);
@@ -119,6 +129,31 @@ class JwtAuthenticationFilterTest {
 
         assertNull(SecurityContextHolder.getContext().getAuthentication());
         verifyNoInteractions(userDetailsService, redisService);
+        verify(filterChain).doFilter(request, response);
+    }
+
+    @Test
+    void catchesExpiredTokenAndContinuesWithoutAuthentication() throws Exception {
+        when(jwtService.extractEmail(TOKEN))
+                .thenThrow(new ExpiredJwtException(null, null, "token expired"));
+
+        filter.doFilter(request, response, filterChain);
+
+        assertNull(SecurityContextHolder.getContext().getAuthentication());
+        verifyNoInteractions(userDetailsService, redisService);
+        verify(filterChain).doFilter(request, response);
+    }
+
+    @Test
+    void catchesUnknownUserAndContinuesWithoutAuthentication() throws Exception {
+        when(jwtService.extractEmail(TOKEN)).thenReturn(EMAIL);
+        when(userDetailsService.loadUserByUsername(EMAIL))
+                .thenThrow(new UsernameNotFoundException("User Not Found"));
+
+        filter.doFilter(request, response, filterChain);
+
+        assertNull(SecurityContextHolder.getContext().getAuthentication());
+        verifyNoInteractions(redisService);
         verify(filterChain).doFilter(request, response);
     }
 
