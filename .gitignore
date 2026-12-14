@@ -8,3 +8,10 @@ auth-api/target/
 !.env.example
 
 *.log
+
+.env
+.env.*
+!.env.example
+
+node_modules/
+dist/
