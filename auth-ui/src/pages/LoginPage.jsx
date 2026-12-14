@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import PasswordField from '../components/PasswordField.jsx'
+import { login } from '../services/authService.js'
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -23,15 +24,20 @@ function LoginPage() {
   const [emailTouched, setEmailTouched] = useState(false)
   const [passwordTouched, setPasswordTouched] = useState(false)
   const [submitted, setSubmitted] = useState(false)
+  const [isLoading, setIsLoading] = useState(false)
+  const [apiError, setApiError] = useState('')
+  const [loginSuccess, setLoginSuccess] = useState(false)
   const emailInputRef = useRef(null)
   const passwordInputRef = useRef(null)
 
   const emailError = (submitted || emailTouched) && getEmailError(email)
   const passwordError = (submitted || passwordTouched) && !password && 'Enter your password.'
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault()
     setSubmitted(true)
+    setApiError('')
+    setLoginSuccess(false)
 
     if (getEmailError(email)) {
       emailInputRef.current?.focus()
@@ -40,6 +46,23 @@ function LoginPage() {
 
     if (!password) {
       passwordInputRef.current?.focus()
+      return
+    }
+
+    setIsLoading(true)
+
+    try {
+      await login(email.trim(), password)
+
+      setLoginSuccess(true)
+    } catch (error) {
+      if (error.response) {
+        setApiError(error.response.data?.message || 'Login failed.')
+      } else {
+        setApiError('Unable to connect to the server.')
+      }
+    } finally {
+      setIsLoading(false)
     }
   }
 
@@ -62,7 +85,10 @@ function LoginPage() {
               id="email"
               name="email"
               onBlur={() => setEmailTouched(true)}
-              onChange={(event) => setEmail(event.target.value)}
+              onChange={(event) => {
+                setEmail(event.target.value)
+                setApiError('')
+              }}
               placeholder="you@example.com"
               required
               type="email"
@@ -79,9 +105,24 @@ function LoginPage() {
             error={passwordError}
             inputRef={passwordInputRef}
             onBlur={() => setPasswordTouched(true)}
-            onChange={(event) => setPassword(event.target.value)}
+            onChange={(event) => {
+              setPassword(event.target.value)
+              setApiError('')
+            }}
             value={password}
           />
+
+          {apiError && (
+            <p className="field-error" role="alert">
+              {apiError}
+            </p>
+          )}
+
+          {loginSuccess && (
+            <p role="status">
+              Login successful.
+            </p>
+          )}
 
           <div className="form-options">
             <label className="remember-option" htmlFor="remember">
@@ -91,8 +132,12 @@ function LoginPage() {
             <a href="#forgot-password">Forgot password?</a>
           </div>
 
-          <button className="submit-button" type="submit">
-            Sign in
+          <button
+            className="submit-button"
+            type="submit"
+            disabled={isLoading}
+          >
+            {isLoading ? 'Signing in...' : 'Sign in'}
           </button>
         </form>
 
