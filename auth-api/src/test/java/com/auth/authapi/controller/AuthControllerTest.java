@@ -15,7 +15,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.MediaType;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -24,6 +27,7 @@ import org.springframework.web.server.ResponseStatusException;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -43,6 +47,9 @@ class AuthControllerTest {
 
     @MockitoBean
     private AuthService authService;
+
+    @MockitoBean
+    private AuthenticationManager authenticationManager;
 
     @MockitoBean
     private CustomUserDetailsService userDetailsService;
@@ -108,18 +115,73 @@ class AuthControllerTest {
     }
 
     @Test
-    void loginReturnsTokensForAuthenticatedPrincipal() throws Exception {
+    void loginAuthenticatesJsonCredentialsBeforeReturningTokens() throws Exception {
+        when(authenticationManager.authenticate(any(Authentication.class)))
+                .thenReturn(UsernamePasswordAuthenticationToken.authenticated(
+                        "user@example.com", null, java.util.List.of()));
         when(authService.loginUser("user@example.com"))
                 .thenReturn(new AuthResponse("access-token", "refresh-token"));
 
         mockMvc.perform(post("/api/auth/login")
-                        .principal(new UsernamePasswordAuthenticationToken(
-                                "user@example.com", "not-used")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email":"user@example.com","password":"correct-password"}
+                                """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.token").value("access-token"))
                 .andExpect(jsonPath("$.refreshToken").value("refresh-token"));
 
-        verify(authService).loginUser("user@example.com");
+        org.mockito.ArgumentCaptor<Authentication> authenticationCaptor =
+                org.mockito.ArgumentCaptor.forClass(Authentication.class);
+        org.mockito.InOrder order = inOrder(authenticationManager, authService);
+        order.verify(authenticationManager).authenticate(authenticationCaptor.capture());
+        UsernamePasswordAuthenticationToken submittedCredentials =
+                (UsernamePasswordAuthenticationToken) authenticationCaptor.getValue();
+        assertEquals("user@example.com", submittedCredentials.getName());
+        assertEquals("correct-password", submittedCredentials.getCredentials());
+        order.verify(authService).loginUser("user@example.com");
+    }
+
+    @Test
+    void loginRejectsAuthenticationFailureWithoutCallingAuthService() throws Exception {
+        when(authenticationManager.authenticate(any(Authentication.class)))
+                .thenThrow(new BadCredentialsException("internal detail"));
+
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email":"user@example.com","password":"wrong-password"}
+                                """))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.message").value("Invalid email or password"));
+
+        verifyNoInteractions(authService);
+    }
+
+    @Test
+    void loginRejectsMissingEmailInvalidEmailAndMissingPassword() throws Exception {
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"password":"correct-password"}
+                                """))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email":"not-an-email","password":"correct-password"}
+                                """))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email":"user@example.com"}
+                                """))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(authenticationManager, authService);
     }
 
     @Test

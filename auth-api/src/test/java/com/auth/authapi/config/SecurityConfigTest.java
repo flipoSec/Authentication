@@ -15,24 +15,31 @@ import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
 
-import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -74,6 +81,9 @@ class SecurityConfigTest {
 
     @Autowired
     private PasswordEncoder passwordEncoder;
+
+    @Autowired
+    private CorsConfigurationSource corsConfigurationSource;
 
     @Test
     void verifyPageShouldBePublic() throws Exception {
@@ -214,18 +224,10 @@ class SecurityConfigTest {
     }
 
     @Test
-    void loginRequiresHttpBasicAuthentication() throws Exception {
-        mockMvc.perform(post("/api/auth/login"))
-                .andExpect(status().isUnauthorized());
-        verifyNoInteractions(authService);
-    }
-
-    @Test
-    void loginAcceptsValidHttpBasicCredentials() throws Exception {
-        String encodedPassword = passwordEncoder.encode("correct-password");
+    void loginAcceptsJsonCredentialsWithoutBasicAuthentication() throws Exception {
         User user = new User();
         user.setEmail("user@example.com");
-        user.setPassword(encodedPassword);
+        user.setPassword(passwordEncoder.encode("short"));
         user.setRole(Role.USER);
         user.setEnabled(true);
         when(customUserDetailsService.loadUserByUsername("user@example.com"))
@@ -234,31 +236,144 @@ class SecurityConfigTest {
                 .thenReturn(new AuthResponse("access-token", "refresh-token"));
 
         mockMvc.perform(post("/api/auth/login")
-                        .with(SecurityMockMvcRequestPostProcessors.httpBasic(
-                                "user@example.com", "correct-password")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email":"user@example.com","password":"short"}
+                                """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.token").value("access-token"))
+                .andExpect(jsonPath("$.refreshToken").value("refresh-token"))
                 .andExpect(cookie().doesNotExist("JSESSIONID"));
 
         verify(authService).loginUser("user@example.com");
     }
 
     @Test
-    void loginRejectsInvalidHttpBasicCredentials() throws Exception {
-        String encodedPassword = passwordEncoder.encode("correct-password");
+    void loginRejectsWrongPasswordWithGenericUnauthorizedResponse() throws Exception {
         User user = new User();
         user.setEmail("user@example.com");
-        user.setPassword(encodedPassword);
+        user.setPassword(passwordEncoder.encode("correct-password"));
         user.setRole(Role.USER);
         user.setEnabled(true);
         when(customUserDetailsService.loadUserByUsername("user@example.com"))
                 .thenReturn(new CustomUserDetails(user));
 
         mockMvc.perform(post("/api/auth/login")
-                        .with(SecurityMockMvcRequestPostProcessors.httpBasic(
-                                "user@example.com", "wrong-password")))
-                .andExpect(status().isUnauthorized());
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email":"user@example.com","password":"wrong-password"}
+                                """))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.message").value("Invalid email or password"));
 
-        verify(authService, never()).loginUser(any(String.class));
+        verify(authService, never()).loginUser(anyString());
+    }
+
+    @Test
+    void loginRejectsUnknownEmailWithGenericUnauthorizedResponse() throws Exception {
+        when(customUserDetailsService.loadUserByUsername("missing@example.com"))
+                .thenThrow(new UsernameNotFoundException("User Not Found"));
+
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email":"missing@example.com","password":"password"}
+                                """))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.message").value("Invalid email or password"));
+
+        verify(authService, never()).loginUser(anyString());
+    }
+
+    @Test
+    void loginRejectsDisabledAccountWithGenericUnauthorizedResponse() throws Exception {
+        User user = new User();
+        user.setEmail("user@example.com");
+        user.setPassword(passwordEncoder.encode("correct-password"));
+        user.setRole(Role.USER);
+        user.setEnabled(false);
+        when(customUserDetailsService.loadUserByUsername("user@example.com"))
+                .thenReturn(new CustomUserDetails(user));
+
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email":"user@example.com","password":"correct-password"}
+                                """))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.message").value("Invalid email or password"));
+
+        verify(authService, never()).loginUser(anyString());
+    }
+
+    @Test
+    void loginPreflightIsAllowedFromConfiguredFrontendOrigin() throws Exception {
+        mockMvc.perform(options("/api/auth/login")
+                        .header("Origin", "http://localhost:5173")
+                        .header("Access-Control-Request-Method", "POST")
+                        .header("Access-Control-Request-Headers", "content-type"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:5173"))
+                .andExpect(header().string("Access-Control-Allow-Methods",
+                        org.hamcrest.Matchers.containsString("POST")))
+                .andExpect(header().string("Access-Control-Allow-Headers",
+                        org.hamcrest.Matchers.containsString("content-type")))
+                .andExpect(header().string("Access-Control-Max-Age", "3600"));
+    }
+
+    @Test
+    void protectedEndpointPreflightIsProcessedBeforeAuthentication() throws Exception {
+        mockMvc.perform(options("/api/auth/profile")
+                        .header("Origin", "http://localhost:5173")
+                        .header("Access-Control-Request-Method", "GET")
+                        .header("Access-Control-Request-Headers", "authorization"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:5173"))
+                .andExpect(header().string("Access-Control-Allow-Headers",
+                        org.hamcrest.Matchers.containsString("authorization")));
+    }
+
+    @Test
+    void unapprovedOriginDoesNotReceiveCorsAccess() throws Exception {
+        mockMvc.perform(options("/api/auth/login")
+                        .header("Origin", "https://unapproved.example")
+                        .header("Access-Control-Request-Method", "POST"))
+                .andExpect(status().isForbidden())
+                .andExpect(header().doesNotExist("Access-Control-Allow-Origin"));
+    }
+
+    @Test
+    void corsConfigurationHasExplicitOriginMethodsHeadersAndNoCredentials() {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setRequestURI("/api/auth/login");
+        CorsConfiguration cors = corsConfigurationSource.getCorsConfiguration(request);
+
+        assertEquals(java.util.List.of("http://localhost:5173"), cors.getAllowedOrigins());
+        assertEquals(java.util.List.of("GET", "POST", "PUT", "PATCH", "DELETE"),
+                cors.getAllowedMethods());
+        assertEquals(java.util.List.of("Authorization", "Content-Type", "Accept"),
+                cors.getAllowedHeaders());
+        assertEquals(Boolean.FALSE, cors.getAllowCredentials());
+        assertEquals(3600L, cors.getMaxAge());
+    }
+
+    @Test
+    void allowedOriginsAreTrimmedAndMustBeValidHttpOrigins() {
+        assertEquals(
+                java.util.List.of("http://localhost:5173", "https://frontend.example"),
+                SecurityConfig.parseAllowedOrigins(
+                        " http://localhost:5173 , https://frontend.example "
+                )
+        );
+        assertThrows(IllegalArgumentException.class,
+                () -> SecurityConfig.parseAllowedOrigins("http://localhost:5173,"));
+        assertThrows(IllegalArgumentException.class,
+                () -> SecurityConfig.parseAllowedOrigins("https://frontend.example/path"));
+        assertThrows(IllegalArgumentException.class,
+                () -> SecurityConfig.parseAllowedOrigins(" "));
+        assertThrows(IllegalArgumentException.class,
+                () -> SecurityConfig.parseAllowedOrigins("ftp://frontend.example"));
+        assertThrows(IllegalArgumentException.class,
+                () -> SecurityConfig.parseAllowedOrigins("*"));
     }
 }
