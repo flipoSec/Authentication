@@ -19,7 +19,11 @@ public class RateLimitFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        return request.getRequestURI().equals("/api/auth/resend-verification") == false;
+        String requestURI = request.getRequestURI();
+
+        return requestURI.equals("/api/auth/resend-verification") == false
+                && requestURI.equals("/api/auth/forgot-password") == false
+                && requestURI.equals("/api/auth/reset-password") == false;
     }
 
     @Override

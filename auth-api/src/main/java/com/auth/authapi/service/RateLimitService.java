@@ -95,4 +95,25 @@ public class RateLimitService {
 
         return Math.max(1L, ttl);
     }
+
+    public boolean isPasswordResetEmailAllowed(String email) {
+
+        String normalizedEmail = email.trim().toLowerCase(Locale.ROOT);
+
+        String cooldownKey =
+                "rate_limit:password_reset:email:" + normalizedEmail + ":cooldown";
+
+        String hourlyKey =
+                "rate_limit:password_reset:email:" + normalizedEmail;
+
+        Long result = redisTemplate.execute(
+                EMAIL_RATE_LIMIT_SCRIPT,
+                List.of(cooldownKey, hourlyKey),
+                "3600",
+                "5",
+                "60"
+        );
+
+        return result != null && result == 1;
+    }
 }
