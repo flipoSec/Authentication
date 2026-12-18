@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import PasswordField from '../components/PasswordField.jsx'
 import { login } from '../services/authService.js'
 
@@ -142,7 +143,7 @@ function LoginPage() {
         </form>
 
         <p className="registration-prompt">
-          Don’t have an account? <a href="#register">Create account</a>
+          Don’t have an account? <Link to="/register">Create account</Link>
         </p>
       </section>
     </main>
