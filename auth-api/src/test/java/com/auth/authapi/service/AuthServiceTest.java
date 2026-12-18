@@ -2,11 +2,13 @@ package com.auth.authapi.service;
 
 import com.auth.authapi.dto.AuthResponse;
 import com.auth.authapi.dto.ChangePasswordRequest;
-import com.auth.authapi.exception.EmailAlreadyExistsException;
-import com.auth.authapi.exception.InvalidRefreshTokenException;
+import com.auth.authapi.dto.ResetPasswordRequest;
+import com.auth.authapi.entity.PasswordResetToken;
 import com.auth.authapi.entity.RefreshToken;
 import com.auth.authapi.entity.User;
 import com.auth.authapi.entity.VerificationToken;
+import com.auth.authapi.exception.EmailAlreadyExistsException;
+import com.auth.authapi.exception.InvalidRefreshTokenException;
 import com.auth.authapi.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -46,6 +48,9 @@ class AuthServiceTest {
 
     @Mock
     private RateLimitService rateLimitService;
+
+    @Mock
+    private PasswordResetTokenService passwordResetTokenService;
 
     @Mock
     private VerificationTokenService verificationTokenService;
@@ -505,6 +510,72 @@ class AuthServiceTest {
         assertSame(validationFailure, thrown);
         verify(refreshTokenService, never()).revokeToken(any(RefreshToken.class));
         verifyNoInteractions(jwtSrvc, redisSrvc);
+    }
+
+    @Test
+    void resetPasswordUpdatesPasswordVersionRevokesRefreshTokensAndConsumesToken() {
+        User user = user(true);
+        user.setTokenVersion(6);
+        PasswordResetToken resetToken = new PasswordResetToken();
+        resetToken.setUser(user);
+        ResetPasswordRequest request =
+                new ResetPasswordRequest("raw-reset-token", "new-password-123", "new-password-123");
+        when(passwordResetTokenService.validatePasswordResetTokenWithLock("raw-reset-token"))
+                .thenReturn(resetToken);
+        when(passEncoder.encode("new-password-123")).thenReturn("encoded-new-password");
+
+        authService.resetPassword(request);
+
+        assertEquals("encoded-new-password", user.getPassword());
+        assertEquals(7, user.getTokenVersion());
+        InOrder inOrder = inOrder(
+                passwordResetTokenService,
+                passEncoder,
+                userRepo,
+                refreshTokenService
+        );
+        inOrder.verify(passwordResetTokenService)
+                .validatePasswordResetTokenWithLock("raw-reset-token");
+        inOrder.verify(passEncoder).encode("new-password-123");
+        inOrder.verify(userRepo).save(user);
+        inOrder.verify(refreshTokenService).revokeAllUserTokens(user);
+        inOrder.verify(passwordResetTokenService).markTokenAsUsed(resetToken);
+    }
+
+    @Test
+    void resetPasswordRejectsConfirmationMismatchBeforeValidatingToken() {
+        ResetPasswordRequest request =
+                new ResetPasswordRequest("raw-reset-token", "new-password-123", "different-password");
+
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> authService.resetPassword(request)
+        );
+
+        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
+        assertEquals("New password confirmation does not match", exception.getReason());
+        verifyNoInteractions(passwordResetTokenService, passEncoder, userRepo, refreshTokenService);
+    }
+
+    @Test
+    void resetPasswordDoesNotChangeUserWhenTokenValidationFails() {
+        ResetPasswordRequest request =
+                new ResetPasswordRequest("invalid-reset-token", "new-password-123", "new-password-123");
+        ResponseStatusException validationFailure = new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Invalid or expired password reset token"
+        );
+        when(passwordResetTokenService.validatePasswordResetTokenWithLock("invalid-reset-token"))
+                .thenThrow(validationFailure);
+
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> authService.resetPassword(request)
+        );
+
+        assertSame(validationFailure, exception);
+        verifyNoInteractions(passEncoder, userRepo, refreshTokenService);
+        verify(passwordResetTokenService, never()).markTokenAsUsed(any(PasswordResetToken.class));
     }
 
     private ChangePasswordRequest passwordChangeRequest() {

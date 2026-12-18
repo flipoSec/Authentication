@@ -176,6 +176,22 @@ class SecurityConfigTest {
     }
 
     @Test
+    void resetPasswordIsPublic() throws Exception {
+        when(rateLimitService.isAllowed(any(String.class))).thenReturn(true);
+
+        mockMvc.perform(post("/api/auth/reset-password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"token":"reset-token","newPassword":"new-password-123",
+                                 "confirmPassword":"new-password-123"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("Password reset successfully."));
+
+        verify(authService).resetPassword(any());
+    }
+
+    @Test
     @WithMockUser(roles = "USER")
     void userCannotAccessAdminDashboard() throws Exception {
         mockMvc.perform(get("/api/admin/dashboard"))
