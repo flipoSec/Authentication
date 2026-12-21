@@ -2,6 +2,7 @@ import { useState } from 'react'
 
 function PasswordField({
   error,
+  autoComplete = 'current-password',
   id = 'password',
   inputRef,
   label = 'Password',
@@ -18,7 +19,7 @@ function PasswordField({
       <div className="password-input">
         <input
           ref={inputRef}
-          autoComplete="current-password"
+          autoComplete={autoComplete}
           aria-describedby={error ? errorId : undefined}
           aria-invalid={Boolean(error)}
           id={id}

@@ -45,4 +45,36 @@ public class EmailService {
 
         mailSender.send(message);
     }
+
+    public void sendPasswordResetEmail(String to, String resetUrl)
+            throws MessagingException, UnsupportedEncodingException {
+
+        MimeMessage message = mailSender.createMimeMessage();
+        MimeMessageHelper helper = new MimeMessageHelper(message, true);
+
+        String subject = "Password Reset";
+
+        String content = """
+            <html>
+            <body>
+                <h2>Password Reset Request</h2>
+                <p>We received a request to reset your password.</p>
+                <p>Click the link below to reset your password:</p>
+                <a href="%s">Reset Password</a>
+                <p>This link expires after 15 minutes.</p>
+                <p>If you did not request a password reset, ignore this email.</p>
+            </body>
+            </html>
+            """.formatted(resetUrl);
+
+        helper.setFrom(
+                "authentication.sys.support@gmail.com",
+                "AuthSystem"
+        );
+        helper.setTo(to);
+        helper.setSubject(subject);
+        helper.setText(content, true);
+
+        mailSender.send(message);
+    }
 }

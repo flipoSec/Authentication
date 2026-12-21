@@ -2,6 +2,8 @@ package com.auth.authapi.service;
 
 import com.auth.authapi.dto.AuthResponse;
 import com.auth.authapi.dto.ChangePasswordRequest;
+import com.auth.authapi.dto.ResetPasswordRequest;
+import com.auth.authapi.entity.PasswordResetToken;
 import com.auth.authapi.entity.RefreshToken;
 import com.auth.authapi.entity.User;
 import com.auth.authapi.entity.VerificationToken;
@@ -52,6 +54,12 @@ public class AuthService {
 
     @Autowired
     private RateLimitService rateLimitService;
+
+    @Autowired
+    private PasswordResetTokenService passwordResetTokenService;
+
+    @Value("${app.frontend-base-url}")
+    private String frontendBaseUrl;
 
     @Transactional(rollbackFor = Exception.class)
     public User registerUser(User user){
@@ -232,4 +240,81 @@ public class AuthService {
             throw new IllegalStateException("Failed to resend verification email", e);
         }
     }
+
+    @Transactional(rollbackFor = Exception.class)
+    public void forgotPassword(String email) {
+
+        // Find user by email
+        Optional<User> optionalUser = userRepo.findByEmail(email.trim());
+
+        // Do not reveal whether the account exists
+        if (optionalUser.isEmpty()) {
+            return;
+        }
+
+        User user = optionalUser.get();
+
+        // Do not send reset emails to disabled accounts
+        if (user.isEnabled() == false) {
+            return;
+        }
+
+        // Apply email rate limiting
+        boolean emailAllowed =
+                rateLimitService.isPasswordResetEmailAllowed(user.getEmail());
+
+        if (emailAllowed == false) {
+            return;
+        }
+
+        // Invalidate previous reset tokens
+        passwordResetTokenService.invalidatePreviousTokens(user);
+
+        // Generate a new reset token
+        String rawToken =
+                passwordResetTokenService.createPasswordResetToken(user);
+
+        // Create frontend reset URL
+        String resetUrl = frontendBaseUrl
+                + "/reset-password?token="
+                + rawToken;
+
+        // Send password reset email
+        try {
+            emailService.sendPasswordResetEmail(
+                    user.getEmail(),
+                    resetUrl
+            );
+
+        } catch (jakarta.mail.MessagingException
+                 | UnsupportedEncodingException e) {
+
+            throw new IllegalStateException(
+                    "Failed to send password reset email", e
+            );
+        }
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public void resetPassword(ResetPasswordRequest request) {
+        if (request.getNewPassword().equals(request.getConfirmPassword()) == false) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "New password confirmation does not match"
+            );
+        }
+
+        PasswordResetToken resetToken =
+                passwordResetTokenService.validatePasswordResetTokenWithLock(
+                        request.getToken()
+                );
+        User user = resetToken.getUser();
+
+        user.setPassword(passEncoder.encode(request.getNewPassword()));
+        user.setTokenVersion(user.getTokenVersion() + 1);
+        userRepo.save(user);
+        refreshTokenService.revokeAllUserTokens(user);
+        passwordResetTokenService.markTokenAsUsed(resetToken);
+    }
+
 }
