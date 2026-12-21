@@ -103,6 +103,15 @@ function RegistrationPage() {
 
     await register(name.trim(), email.trim(), password)
 
+    setName('')
+    setEmail('')
+    setPassword('')
+    setConfirmPassword('')
+    setNameTouched(false)
+    setEmailTouched(false)
+    setPasswordTouched(false)
+    setConfirmPasswordTouched(false)
+    setSubmitted(false)
     setSuccessMessage(
       'Account created successfully. Please check your email to verify your account.',
     )

@@ -18,3 +18,21 @@ export async function login(email, password) {
 
   return response.data
 }
+
+export async function forgotPassword(email) {
+  const response = await api.post('/api/auth/forgot-password', {
+    email,
+  })
+
+  return response.data
+}
+
+export async function resetPassword(token, newPassword, confirmPassword) {
+  const response = await api.post('/api/auth/reset-password', {
+    token,
+    newPassword,
+    confirmPassword,
+  })
+
+  return response.data
+}
