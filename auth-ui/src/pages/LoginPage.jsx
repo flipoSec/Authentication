@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
+import { useAuth } from '../auth/AuthContext.js'
 import PasswordField from '../components/PasswordField.jsx'
-import { login } from '../services/authService.js'
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -20,25 +20,32 @@ function getEmailError(email) {
 }
 
 function LoginPage() {
+  const { login } = useAuth()
+  const navigate = useNavigate()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [rememberMe, setRememberMe] = useState(false)
   const [emailTouched, setEmailTouched] = useState(false)
   const [passwordTouched, setPasswordTouched] = useState(false)
   const [submitted, setSubmitted] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
   const [apiError, setApiError] = useState('')
-  const [loginSuccess, setLoginSuccess] = useState(false)
   const emailInputRef = useRef(null)
   const passwordInputRef = useRef(null)
+  const isSubmittingRef = useRef(false)
 
   const emailError = (submitted || emailTouched) && getEmailError(email)
   const passwordError = (submitted || passwordTouched) && !password && 'Enter your password.'
 
   async function handleSubmit(event) {
     event.preventDefault()
+
+    if (isSubmittingRef.current) {
+      return
+    }
+
     setSubmitted(true)
     setApiError('')
-    setLoginSuccess(false)
 
     if (getEmailError(email)) {
       emailInputRef.current?.focus()
@@ -50,19 +57,20 @@ function LoginPage() {
       return
     }
 
+    isSubmittingRef.current = true
     setIsLoading(true)
 
     try {
-      await login(email.trim(), password)
-
-      setLoginSuccess(true)
+      await login(email.trim(), password, rememberMe)
+      navigate('/home', { replace: true })
     } catch (error) {
       if (error.response) {
         setApiError(error.response.data?.message || 'Login failed.')
       } else {
-        setApiError('Unable to connect to the server.')
+        setApiError(error.message || 'Unable to connect to the server.')
       }
     } finally {
+      isSubmittingRef.current = false
       setIsLoading(false)
     }
   }
@@ -119,15 +127,15 @@ function LoginPage() {
             </p>
           )}
 
-          {loginSuccess && (
-            <p role="status">
-              Login successful.
-            </p>
-          )}
-
           <div className="form-options">
             <label className="remember-option" htmlFor="remember">
-              <input id="remember" name="remember" type="checkbox" />
+              <input
+                checked={rememberMe}
+                id="remember"
+                name="remember"
+                onChange={(event) => setRememberMe(event.target.checked)}
+                type="checkbox"
+              />
               <span>Remember me</span>
             </label>
             <Link to="/forgot-password">Forgot password?</Link>

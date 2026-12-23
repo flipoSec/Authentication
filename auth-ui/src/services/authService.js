@@ -36,3 +36,7 @@ export async function resetPassword(token, newPassword, confirmPassword) {
 
   return response.data
 }
+
+export async function logout(refreshToken) {
+  await api.post('/api/auth/logout', { refreshToken })
+}
