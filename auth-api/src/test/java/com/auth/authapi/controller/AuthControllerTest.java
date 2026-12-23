@@ -2,6 +2,7 @@ package com.auth.authapi.controller;
 
 import com.auth.authapi.dto.AuthResponse;
 import com.auth.authapi.dto.ChangePasswordRequest;
+import com.auth.authapi.dto.ResetPasswordRequest;
 import com.auth.authapi.entity.User;
 import com.auth.authapi.exception.EmailAlreadyExistsException;
 import com.auth.authapi.exception.InvalidRefreshTokenException;
@@ -219,6 +220,67 @@ class AuthControllerTest {
                 .andExpect(status().isBadRequest());
 
         verifyNoInteractions(authService);
+    }
+
+    @Test
+    void resetPasswordReturnsSuccessAndDelegatesRequest() throws Exception {
+        mockMvc.perform(post("/api/auth/reset-password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"token":"reset-token","newPassword":"new-password-123",
+                                 "confirmPassword":"new-password-123"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("Password reset successfully."));
+
+        org.mockito.ArgumentCaptor<ResetPasswordRequest> requestCaptor =
+                org.mockito.ArgumentCaptor.forClass(ResetPasswordRequest.class);
+        verify(authService).resetPassword(requestCaptor.capture());
+        assertEquals("reset-token", requestCaptor.getValue().getToken());
+        assertEquals("new-password-123", requestCaptor.getValue().getNewPassword());
+        assertEquals("new-password-123", requestCaptor.getValue().getConfirmPassword());
+    }
+
+    @Test
+    void resetPasswordRejectsInvalidRequestBeforeCallingService() throws Exception {
+        mockMvc.perform(post("/api/auth/reset-password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"newPassword":"new-password-123","confirmPassword":"new-password-123"}
+                                """))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(post("/api/auth/reset-password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"token":"reset-token","newPassword":"short","confirmPassword":"short"}
+                                """))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(post("/api/auth/reset-password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"token":"reset-token","newPassword":"new-password-123","confirmPassword":" "}
+                                """))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(authService);
+    }
+
+    @Test
+    void resetPasswordMapsInvalidTokenToBadRequest() throws Exception {
+        doThrow(new ResponseStatusException(
+                org.springframework.http.HttpStatus.BAD_REQUEST,
+                "Invalid or expired password reset token"
+        )).when(authService).resetPassword(any(ResetPasswordRequest.class));
+
+        mockMvc.perform(post("/api/auth/reset-password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"token":"invalid-token","newPassword":"new-password-123",
+                                 "confirmPassword":"new-password-123"}
+                                """))
+                .andExpect(status().isBadRequest());
     }
 
     @Test

@@ -63,6 +63,17 @@ class RateLimitFilterTest {
     }
 
     @Test
+    void rateLimitsResetPasswordRequests() throws Exception {
+        request.setRequestURI("/api/auth/reset-password");
+        when(rateLimitService.isAllowed("192.0.2.10")).thenReturn(true);
+
+        filter.doFilter(request, response, filterChain);
+
+        verify(rateLimitService).isAllowed("192.0.2.10");
+        verify(filterChain).doFilter(request, response);
+    }
+
+    @Test
     void returnsTooManyRequestsAndRetryAfterWhenResendIsDenied() throws Exception {
         when(rateLimitService.isAllowed("192.0.2.10")).thenReturn(false);
         when(rateLimitService.getIpRetryAfterSeconds("192.0.2.10")).thenReturn(45L);

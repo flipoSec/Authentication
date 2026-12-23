@@ -98,26 +98,35 @@ function RegistrationPage() {
       return
     }
 
-  try {
-    setLoading(true)
+    try {
+      setLoading(true)
 
-    await register(name.trim(), email.trim(), password)
+      await register(name.trim(), email.trim(), password)
 
-    setSuccessMessage(
-      'Account created successfully. Please check your email to verify your account.',
-    )
-  } catch (error) {
-    if (error.response) {
-      setApiError(
-        error.response.data.message || 'Registration failed. Please try again.',
+      setName('')
+      setEmail('')
+      setPassword('')
+      setConfirmPassword('')
+      setNameTouched(false)
+      setEmailTouched(false)
+      setPasswordTouched(false)
+      setConfirmPasswordTouched(false)
+      setSubmitted(false)
+      setSuccessMessage(
+        'Account created successfully. Please check your email to verify your account.',
       )
-    } else {
-      setApiError('Unable to connect to the server. Please try again.')
+    } catch (error) {
+      if (error.response) {
+        setApiError(
+          error.response.data.message || 'Registration failed. Please try again.',
+        )
+      } else {
+        setApiError('Unable to connect to the server. Please try again.')
+      }
+    } finally {
+      setLoading(false)
     }
-  } finally {
-    setLoading(false)
   }
-}
 
   return (
     <main className="login-page">

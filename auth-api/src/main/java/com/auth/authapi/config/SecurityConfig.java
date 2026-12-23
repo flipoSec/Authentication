@@ -64,7 +64,14 @@ public class SecurityConfig {
                 )
                 .authorizeHttpRequests(auth -> auth
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
-                        .requestMatchers("/api/auth/register", "/api/auth/refresh", "/api/auth/verify", "/api/auth/resend-verification").permitAll()
+                        .requestMatchers(
+                                "/api/auth/register",
+                                "/api/auth/refresh",
+                                "/api/auth/verify",
+                                "/api/auth/resend-verification",
+                                "/api/auth/forgot-password",
+                                "/api/auth/reset-password"
+                        ).permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated()
                 )

@@ -16,6 +16,8 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.Map;
+
 @RestController
 @RequestMapping("/api/auth")
 public class AuthController {
@@ -156,6 +158,31 @@ public class AuthController {
 
         return ResponseEntity.ok(
                 "If the account requires verification, a new email will be sent."
+        );
+    }
+
+    @PostMapping("/forgot-password")
+    public ResponseEntity<Map<String, String>> forgotPassword(
+            @Valid @RequestBody ForgotPasswordRequest request) {
+
+        authSrvc.forgotPassword(request.getEmail());
+
+        return ResponseEntity.ok(
+                Map.of(
+                        "message",
+                        "If an account exists with this email, a password reset link will be sent."
+                )
+        );
+    }
+
+    @PostMapping("/reset-password")
+    public ResponseEntity<Map<String, String>> resetPassword(
+            @Valid @RequestBody ResetPasswordRequest request) {
+
+        authSrvc.resetPassword(request);
+
+        return ResponseEntity.ok(
+                Map.of("message", "Password reset successfully.")
         );
     }
 

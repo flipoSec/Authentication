@@ -130,7 +130,7 @@ function LoginPage() {
               <input id="remember" name="remember" type="checkbox" />
               <span>Remember me</span>
             </label>
-            <a href="#forgot-password">Forgot password?</a>
+            <Link to="/forgot-password">Forgot password?</Link>
           </div>
 
           <button
