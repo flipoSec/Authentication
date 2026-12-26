@@ -1,54 +1,16 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext.js'
-import { getProfile } from '../services/authService.js'
 
 function HomePage() {
-  const { logout } = useAuth()
-  const [profile, setProfile] = useState(null)
-  const [isLoadingProfile, setIsLoadingProfile] = useState(true)
-  const [profileError, setProfileError] = useState('')
-  const [retryCount, setRetryCount] = useState(0)
+  const {
+    isProfileLoading: isLoadingProfile,
+    logout,
+    profile,
+    profileError,
+    refreshProfile,
+  } = useAuth()
   const [isLoggingOut, setIsLoggingOut] = useState(false)
-
-  useEffect(() => {
-    let isActive = true
-
-    async function loadProfile() {
-      setIsLoadingProfile(true)
-      setProfileError('')
-
-      try {
-        const userProfile = await getProfile()
-
-        if (isActive) {
-          setProfile(userProfile)
-        }
-      } catch (error) {
-        if (isActive) {
-          const responseMessage = error?.response?.data?.message
-          const fallbackMessage = error?.response
-            ? 'Unable to load your profile.'
-            : 'Unable to connect to the server. Please try again.'
-
-          setProfileError(
-            typeof responseMessage === 'string' && responseMessage
-              ? responseMessage
-              : fallbackMessage,
-          )
-        }
-      } finally {
-        if (isActive) {
-          setIsLoadingProfile(false)
-        }
-      }
-    }
-
-    loadProfile()
-
-    return () => {
-      isActive = false
-    }
-  }, [retryCount])
 
   async function handleLogout() {
     setIsLoggingOut(true)
@@ -63,6 +25,12 @@ function HomePage() {
           <p>Your account details.</p>
         </header>
 
+        {profile?.role === 'ADMIN' && (
+          <nav aria-label="Admin navigation" className="page-navigation">
+            <Link to="/admin">Admin Dashboard</Link>
+          </nav>
+        )}
+
         {isLoadingProfile && <p role="status">Loading your profile...</p>}
 
         {!isLoadingProfile && profileError && (
@@ -70,7 +38,7 @@ function HomePage() {
             <p className="field-error" role="alert">{profileError}</p>
             <button
               className="submit-button"
-              onClick={() => setRetryCount((count) => count + 1)}
+              onClick={refreshProfile}
               type="button"
             >
               Try again

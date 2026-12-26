@@ -147,6 +147,127 @@
   font-size: 15px;
 }
 
+.admin-content {
+  width: 100%;
+  max-width: 900px;
+}
+
+.page-navigation {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin: 0 0 24px;
+}
+
+.page-navigation a {
+  color: var(--color-accent);
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+  text-underline-offset: 3px;
+}
+
+.page-navigation a:hover {
+  text-decoration: underline;
+}
+
+.page-navigation a:focus-visible {
+  border-radius: 2px;
+  outline: 3px solid rgb(58 91 70 / 20%);
+  outline-offset: 3px;
+}
+
+.admin-section {
+  margin-top: 32px;
+}
+
+.admin-section h2 {
+  margin: 0 0 16px;
+  color: var(--color-ink);
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.admin-table-wrap {
+  overflow-x: auto;
+}
+
+.admin-users-table {
+  width: 100%;
+  border-collapse: collapse;
+  color: var(--color-ink);
+  font-size: 14px;
+  text-align: left;
+}
+
+.admin-users-table th,
+.admin-users-table td {
+  border-bottom: 1px solid var(--color-border);
+  padding: 12px 10px;
+  vertical-align: middle;
+}
+
+.admin-users-table th {
+  color: var(--color-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.admin-actions,
+.form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.secondary-button,
+.danger-button {
+  min-height: 40px;
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  padding: 0 12px;
+  color: var(--color-ink);
+  background: #fff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.secondary-button:hover {
+  border-color: #aeb5ac;
+  background: #f8f9f7;
+}
+
+.danger-button {
+  border-color: var(--color-error);
+  color: var(--color-error);
+}
+
+.danger-button:hover {
+  background: #fff5f5;
+}
+
+.secondary-button:focus-visible,
+.danger-button:focus-visible {
+  outline: 3px solid rgb(58 91 70 / 20%);
+  outline-offset: 2px;
+}
+
+.secondary-button:disabled,
+.danger-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.form-help {
+  margin: -12px 0 0;
+  color: var(--color-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
 .form-options {
   display: flex;
   align-items: center;

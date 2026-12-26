@@ -1,7 +1,11 @@
-import { useEffect, useRef, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { AuthContext } from './AuthContext.js'
-import { login as loginRequest, logout as logoutRequest } from '../services/authService.js'
+import {
+  getProfile,
+  login as loginRequest,
+  logout as logoutRequest,
+} from '../services/authService.js'
 import {
   clearAuthTokens,
   getAuthSessionSnapshot,
@@ -14,6 +18,10 @@ import {
 
 export function AuthProvider({ children }) {
   const navigate = useNavigate()
+  const [profile, setProfile] = useState(null)
+  const [isProfileLoading, setIsProfileLoading] = useState(true)
+  const [profileError, setProfileError] = useState('')
+  const [profileRetryCount, setProfileRetryCount] = useState(0)
   const { tokens, isRestoring } = useSyncExternalStore(
     subscribeToAuthSession,
     getAuthSessionSnapshot,
@@ -34,7 +42,64 @@ export function AuthProvider({ children }) {
     wasAuthenticated.current = isAuthenticated
   }, [isAuthenticated, navigate])
 
+  useEffect(() => {
+    if (isRestoring || !isAuthenticated) {
+      return undefined
+    }
+
+    let isActive = true
+
+    async function loadProfile() {
+      setIsProfileLoading(true)
+      setProfileError('')
+
+      try {
+        const userProfile = await getProfile()
+
+        if (!['USER', 'ADMIN'].includes(userProfile?.role)) {
+          throw Object.assign(new Error('The server returned an invalid profile.'), {
+            invalidProfileResponse: true,
+          })
+        }
+
+        if (isActive) {
+          setProfile(userProfile)
+        }
+      } catch (error) {
+        if (isActive) {
+          const responseMessage = error?.response?.data?.message
+          const fallbackMessage = error?.invalidProfileResponse
+            ? 'Unable to verify your account role.'
+            : error?.response
+              ? 'Unable to load your profile.'
+              : 'Unable to connect to the server. Please try again.'
+
+          setProfile(null)
+          setProfileError(
+            typeof responseMessage === 'string' && responseMessage
+              ? responseMessage
+              : fallbackMessage,
+          )
+        }
+      } finally {
+        if (isActive) {
+          setIsProfileLoading(false)
+        }
+      }
+    }
+
+    loadProfile()
+
+    return () => {
+      isActive = false
+    }
+  }, [isAuthenticated, isRestoring, profileRetryCount])
+
   async function login(email, password, rememberMe) {
+    setProfile(null)
+    setProfileError('')
+    setIsProfileLoading(true)
+
     const response = await loginRequest(email, password)
     saveAuthTokens(response, rememberMe)
     return response
@@ -51,7 +116,14 @@ export function AuthProvider({ children }) {
       console.error('Unable to revoke the session on the server during logout.', error)
     } finally {
       clearAuthTokens()
+      setProfile(null)
+      setProfileError('')
+      setIsProfileLoading(false)
     }
+  }
+
+  function refreshProfile() {
+    setProfileRetryCount((count) => count + 1)
   }
 
   return (
@@ -59,8 +131,12 @@ export function AuthProvider({ children }) {
       value={{
         isAuthenticated,
         isRestoring,
+        isProfileLoading,
         login,
         logout,
+        profile,
+        profileError,
+        refreshProfile,
         restoreSession: restoreAuthTokens,
         tokens,
         updateTokens: replaceAuthTokens,
