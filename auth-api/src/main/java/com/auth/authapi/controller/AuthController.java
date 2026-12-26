@@ -57,13 +57,14 @@ public class AuthController {
     }
 
     @GetMapping("/profile")
-    public ResponseEntity<UserResponse> userProfile(Authentication authentication){
+    public ResponseEntity<ProfileResponse> userProfile(Authentication authentication){
         String email = authentication.getName();
         User user = authSrvc.getUserProfile(email);
-        UserResponse userResponse = new UserResponse(
+        ProfileResponse userResponse = new ProfileResponse(
                 user.getId(),
                 user.getName(),
-                user.getEmail()
+                user.getEmail(),
+                user.getRole()
         );
         return ResponseEntity.status(HttpStatus.OK)
                 .body(userResponse);

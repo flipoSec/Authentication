@@ -68,7 +68,8 @@ class AdminControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].id").value(1))
                 .andExpect(jsonPath("$[0].name").value("One"))
-                .andExpect(jsonPath("$[0].email").value("one@example.com"));
+                .andExpect(jsonPath("$[0].email").value("one@example.com"))
+                .andExpect(jsonPath("$[0].role").doesNotExist());
 
         verify(userService).getAllUsers();
     }
