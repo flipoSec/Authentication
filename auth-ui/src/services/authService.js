@@ -19,6 +19,12 @@ export async function login(email, password) {
   return response.data
 }
 
+export async function getProfile() {
+  const response = await api.get('/api/auth/profile')
+
+  return response.data
+}
+
 export async function forgotPassword(email) {
   const response = await api.post('/api/auth/forgot-password', {
     email,
