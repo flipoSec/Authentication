@@ -21,7 +21,7 @@ export function AuthProvider({ children }) {
   const [profile, setProfile] = useState(null)
   const [isProfileLoading, setIsProfileLoading] = useState(true)
   const [profileError, setProfileError] = useState('')
-  const [profileRetryCount, setProfileRetryCount] = useState(0)
+  const [profileRequestCount, setProfileRequestCount] = useState(0)
   const { tokens, isRestoring } = useSyncExternalStore(
     subscribeToAuthSession,
     getAuthSessionSnapshot,
@@ -93,16 +93,22 @@ export function AuthProvider({ children }) {
     return () => {
       isActive = false
     }
-  }, [isAuthenticated, isRestoring, profileRetryCount])
+  }, [isAuthenticated, isRestoring, profileRequestCount])
 
   async function login(email, password, rememberMe) {
     setProfile(null)
     setProfileError('')
     setIsProfileLoading(true)
 
-    const response = await loginRequest(email, password)
-    saveAuthTokens(response, rememberMe)
-    return response
+    try {
+      const response = await loginRequest(email, password)
+      saveAuthTokens(response, rememberMe)
+      setProfileRequestCount((count) => count + 1)
+      return response
+    } catch (error) {
+      setIsProfileLoading(false)
+      throw error
+    }
   }
 
   async function logout() {
@@ -123,7 +129,7 @@ export function AuthProvider({ children }) {
   }
 
   function refreshProfile() {
-    setProfileRetryCount((count) => count + 1)
+    setProfileRequestCount((count) => count + 1)
   }
 
   return (
@@ -131,11 +137,11 @@ export function AuthProvider({ children }) {
       value={{
         isAuthenticated,
         isRestoring,
-        isProfileLoading,
+        isProfileLoading: isAuthenticated && isProfileLoading,
         login,
         logout,
-        profile,
-        profileError,
+        profile: isAuthenticated ? profile : null,
+        profileError: isAuthenticated ? profileError : '',
         refreshProfile,
         restoreSession: restoreAuthTokens,
         tokens,

@@ -104,7 +104,10 @@ api.interceptors.response.use(
       originalRequest.headers.Authorization = `Bearer ${newTokens.token}`
       return api(originalRequest)
     } catch (refreshError) {
-      if (getAuthTokens()?.refreshToken === refreshToken) {
+      if (
+        refreshError.response?.status === 401 &&
+        getAuthTokens()?.refreshToken === refreshToken
+      ) {
         clearAuthTokens()
       }
 
