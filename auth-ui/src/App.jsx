@@ -3,6 +3,7 @@ import { AuthProvider } from './auth/AuthProvider.jsx'
 import AdminRoute from './components/AdminRoute.jsx'
 import ProtectedRoute from './components/ProtectedRoute.jsx'
 import AdminDashboardPage from './pages/AdminDashboardPage.jsx'
+import AdminUserDetailsPage from './pages/AdminUserDetailsPage.jsx'
 import AdminUsersPage from './pages/AdminUsersPage.jsx'
 import ForgotPasswordPage from './pages/ForgotPasswordPage.jsx'
 import LoginPage from './pages/LoginPage.jsx'
@@ -39,6 +40,7 @@ function App() {
           >
             <Route index element={<AdminDashboardPage />} />
             <Route path="users" element={<AdminUsersPage />} />
+            <Route path="users/:id" element={<AdminUserDetailsPage />} />
           </Route>
         </Routes>
       </AuthProvider>

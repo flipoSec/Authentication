@@ -235,6 +235,12 @@
   cursor: pointer;
 }
 
+.admin-users-table a.secondary-button {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
 .secondary-button:hover {
   border-color: #aeb5ac;
   background: #f8f9f7;
