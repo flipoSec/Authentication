@@ -4,6 +4,7 @@ import com.auth.authapi.dto.AuthResponse;
 import com.auth.authapi.dto.ChangePasswordRequest;
 import com.auth.authapi.dto.ResetPasswordRequest;
 import com.auth.authapi.entity.User;
+import com.auth.authapi.enums.Role;
 import com.auth.authapi.exception.EmailAlreadyExistsException;
 import com.auth.authapi.exception.InvalidRefreshTokenException;
 import com.auth.authapi.service.AuthService;
@@ -388,6 +389,7 @@ class AuthControllerTest {
         user.setId(12L);
         user.setName("Test User");
         user.setEmail("user@example.com");
+        user.setRole(Role.USER);
         when(authService.getUserProfile("user@example.com")).thenReturn(user);
 
         mockMvc.perform(get("/api/auth/profile")
@@ -396,8 +398,30 @@ class AuthControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(12))
                 .andExpect(jsonPath("$.name").value("Test User"))
-                .andExpect(jsonPath("$.email").value("user@example.com"));
+                .andExpect(jsonPath("$.email").value("user@example.com"))
+                .andExpect(jsonPath("$.role").value("USER"));
 
         verify(authService).getUserProfile("user@example.com");
+    }
+
+    @Test
+    void profileReturnsAdminRoleFromLoadedUser() throws Exception {
+        User user = new User();
+        user.setId(13L);
+        user.setName("Admin User");
+        user.setEmail("admin@example.com");
+        user.setRole(Role.ADMIN);
+        when(authService.getUserProfile("admin@example.com")).thenReturn(user);
+
+        mockMvc.perform(get("/api/auth/profile")
+                        .principal(new UsernamePasswordAuthenticationToken(
+                                "admin@example.com", "not-used")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(13))
+                .andExpect(jsonPath("$.name").value("Admin User"))
+                .andExpect(jsonPath("$.email").value("admin@example.com"))
+                .andExpect(jsonPath("$.role").value("ADMIN"));
+
+        verify(authService).getUserProfile("admin@example.com");
     }
 }
